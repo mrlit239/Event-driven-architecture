@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flash Sale Event-Driven Demo</title>
+  <link rel="stylesheet" href="./eda_demo_ui.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">DEMO BÁM SÁT PHẦN LÝ THUYẾT</p>
+        <h1>Flash Sale với Event-Driven Architecture và Kafka</h1>
+        <p class="hero-text" id="scenarioSummary">
+          Demo này giúp người xem thấy đúng điều phần lý thuyết đang nói: hệ thống nhận đơn trước, đẩy việc xuống Kafka, rồi các service xử lý dần ở phía sau.
+        </p>
+        <div class="hero-chips" id="conceptChips"></div>
+      </div>
+
+      <div class="hero-actions">
+        <div class="scenario-card">
+          <div class="scenario-head">
+            <div>
+              <p class="section-label">KỊCH BẢN DEMO</p>
+              <h2 id="scenarioTitle">Kịch bản bình thường</h2>
+            </div>
+            <div class="scenario-badge" id="scenarioBadge">NORMAL</div>
+          </div>
+          <div class="scenario-tabs" id="scenarioTabs"></div>
+        </div>
+
+        <div class="controls-card">
+          <div class="control-row">
+            <button class="primary-btn" id="playButton">Tự chạy kịch bản</button>
+            <button class="secondary-btn" id="nextButton">Bước tiếp</button>
+          </div>
+          <div class="control-row">
+            <button class="ghost-btn" id="prevButton">Lùi lại</button>
+            <button class="ghost-btn" id="resetButton">Làm lại</button>
+          </div>
+          <div class="progress-shell">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="step-counter" id="stepCounter">Bước 0 / 0</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="stage-card">
+        <div class="section-head">
+          <div>
+            <p class="section-label">SƠ ĐỒ HỆ THỐNG</p>
+            <h2>Storefront → Order Service → Kafka → Downstream Services</h2>
+          </div>
+          <div class="live-badge" id="liveBadge">Sẵn sàng</div>
+        </div>
+
+        <div class="board-scroll">
+          <div class="architecture-board">
+            <svg class="board-lines" viewBox="0 0 1440 680" preserveAspectRatio="none" aria-hidden="true">
+              <line class="connector connector-storefront-order" x1="282" y1="148" x2="420" y2="148"></line>
+              <line class="connector connector-order-postgres" x1="539" y1="216" x2="539" y2="332"></line>
+              <line class="connector connector-order-kafka" x1="658" y1="148" x2="800" y2="148"></line>
+              <line class="connector connector-kafka-inventory" x1="1084" y1="114" x2="1134" y2="114"></line>
+              <line class="connector connector-kafka-payment" x1="1084" y1="266" x2="1134" y2="266"></line>
+              <line class="connector connector-kafka-order" x1="942" y1="228" x2="942" y2="332"></line>
+              <line class="connector connector-kafka-notification" x1="1084" y1="418" x2="1134" y2="418"></line>
+              <line class="connector connector-kafka-analytics" x1="1084" y1="570" x2="1134" y2="570"></line>
+            </svg>
+
+            <article class="node-card" data-node="storefront">
+              <span class="node-type">ENTRY POINT</span>
+              <h3>Storefront</h3>
+              <p>Người dùng bấm mua tại đây.</p>
+            </article>
+
+            <article class="node-card" data-node="order">
+              <span class="node-type">CORE SERVICE</span>
+              <h3>order-service</h3>
+              <p>Nhận đơn, lưu `PENDING` và phát `order.created`.</p>
+            </article>
+
+            <article class="node-card small" data-node="postgres">
+              <span class="node-type">STORAGE</span>
+              <h3>PostgreSQL</h3>
+              <p>Lưu đơn và trạng thái hiện tại.</p>
+            </article>
+
+            <article class="node-card broker" data-node="kafka">
+              <span class="node-type">EVENT BACKBONE</span>
+              <h3>Kafka</h3>
+              <p>Nhận event, giữ backlog và chuyển cho consumer.</p>
+              <div class="queue-list" id="queueList"></div>
+            </article>
+
+            <article class="node-card consumer" data-node="inventory">
+              <span class="node-type">CONSUMER</span>
+              <h3>inventory-service</h3>
+              <p>Giữ hàng hoặc từ chối đơn.</p>
+            </article>
+
+            <article class="node-card consumer" data-node="payment">
+              <span class="node-type">CONSUMER</span>
+              <h3>payment-service</h3>
+              <p>Thanh toán sau khi giữ được hàng.</p>
+            </article>
+
+            <article class="node-card consumer" data-node="notification">
+              <span class="node-type">CONSUMER</span>
+              <h3>notification-service</h3>
+              <p>Gửi thông báo xác nhận đơn.</p>
+            </article>
+
+            <article class="node-card consumer" data-node="analytics">
+              <span class="node-type">CONSUMER</span>
+              <h3>analytics-service</h3>
+              <p>Cập nhật số liệu cho dashboard.</p>
+            </article>
+
+            <div class="event-flyout" id="eventFlyout">
+              <div class="event-name" id="eventName">Chọn kịch bản để bắt đầu</div>
+              <div class="event-meta" id="eventMeta">Chưa có event nào được phát</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="insight-card">
+          <p class="section-label">Ý NGHĨA KIẾN TRÚC</p>
+          <h2 id="stepTitle">Bấm “Tự chạy kịch bản” để bắt đầu</h2>
+          <p class="step-summary" id="stepSummary">
+            Mỗi bước của demo sẽ trả lời một ý trong phần lý thuyết: người dùng đang chờ gì, Kafka đang làm gì và vì sao hệ thống chưa sập ngay.
+          </p>
+          <div class="insight-block">
+            <div class="insight-label">Điểm cần nhấn khi thuyết trình</div>
+            <p id="stepInsight">Khác biệt lớn nhất là tải tăng không đi thẳng thành timeout phía HTTP, mà chuyển thành backlog nội bộ có thể quan sát.</p>
+          </div>
+          <div class="insight-block emphasis">
+            <div class="insight-label">Câu nên nói</div>
+            <p id="talkTrack">Tôi sẽ dùng từng kịch bản để giải thích vì sao Kafka trong EDA phù hợp với flash sale.</p>
+          </div>
+        </section>
+
+        <section class="payload-card">
+          <div class="payload-head">
+            <div>
+              <p class="section-label">EVENT HIỆN TẠI</p>
+              <h2>Payload / trạng thái</h2>
+            </div>
+            <span class="payload-badge" id="payloadBadge">N/A</span>
+          </div>
+          <pre id="payloadView">{
+  "event": null
+}</pre>
+        </section>
+      </aside>
+    </main>
+
+    <section class="metrics-grid" id="metricsGrid"></section>
+
+    <section class="compare-card">
+      <div class="section-head">
+        <div>
+          <p class="section-label">CÂU HỎI HAY GẶP</p>
+          <h2>Cuối cùng vẫn phải chờ event, vậy khác gì sync chain?</h2>
+        </div>
+      </div>
+      <div class="compare-grid">
+        <article class="compare-panel sync">
+          <h3>Sync chain</h3>
+          <ul>
+            <li>Người dùng chờ xuyên suốt request HTTP.</li>
+            <li>Một service chậm có thể kéo cả chuỗi chậm theo.</li>
+            <li>Tải tăng dễ biến thành timeout ở phía người dùng.</li>
+          </ul>
+        </article>
+        <article class="compare-panel eda">
+          <h3>Event-driven + Kafka</h3>
+          <ul>
+            <li>Người dùng chỉ chờ đến lúc hệ thống chấp nhận đơn.</li>
+            <li>Phần chờ được đẩy vào backlog nội bộ và xử lý dần.</li>
+            <li>Tải tăng hiện ra dưới dạng topic backlog và consumer lag.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="state-card">
+        <div class="section-head">
+          <div>
+            <p class="section-label">ORDER MẪU</p>
+            <h2 id="orderTitle">FS-1001</h2>
+          </div>
+          <div class="status-pill" id="orderStatus">Chưa chạy</div>
+        </div>
+        <div class="timeline-track" id="orderTimeline"></div>
+      </article>
+
+      <article class="timeline-card">
+        <div class="section-head">
+          <div>
+            <p class="section-label">TIMELINE</p>
+            <h2>Dòng sự kiện của kịch bản hiện tại</h2>
+          </div>
+        </div>
+        <div class="timeline-list" id="timelineList"></div>
+      </article>
+    </section>
+  </div>
+
+  <script src="./eda_demo_ui.js"></script>
+</body>
+</html>
