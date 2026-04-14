@@ -1,0 +1,51 @@
+{
+  "title": "API and Service",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Healthy Targets",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum(up)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Payment Slow Pressure",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "targets": [
+        { "expr": "sum(rate(payment_events_processed_total[1m]))", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Notification Failures",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+      "targets": [
+        { "expr": "sum(notification_failures_total)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Service Event Throughput",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "rate(inventory_events_processed_total[1m])", "legendFormat": "inventory", "refId": "A" },
+        { "expr": "rate(payment_events_processed_total[1m])", "legendFormat": "payment", "refId": "B" },
+        { "expr": "rate(notification_events_processed_total[1m])", "legendFormat": "notification", "refId": "C" },
+        { "expr": "rate(analytics_events_consumed_total[1m])", "legendFormat": "analytics", "refId": "D" }
+      ]
+    }
+  ]
+}

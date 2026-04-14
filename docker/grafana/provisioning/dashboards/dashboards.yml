@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: flash-sale-mvp
+    orgId: 1
+    folder: Flash Sale MVP
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards

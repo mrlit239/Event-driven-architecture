@@ -1,0 +1,30 @@
+FROM node:22-bookworm-slim AS builder
+
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps ./apps
+COPY packages ./packages
+
+RUN corepack enable
+RUN pnpm install --frozen-lockfile
+
+ARG APP_NAME
+
+RUN pnpm --filter @flash-sale/shared-types build \
+  && pnpm --filter @flash-sale/kafka-contracts build \
+  && pnpm --filter @flash-sale/common-utils build \
+  && pnpm --filter ${APP_NAME} build
+
+FROM node:22-bookworm-slim AS runner
+
+WORKDIR /app
+
+COPY --from=builder /app /app
+
+ARG APP_NAME
+ENV HOSTNAME=0.0.0.0
+
+WORKDIR /app/apps/${APP_NAME}
+
+CMD ["sh", "-c", "corepack pnpm exec next start -H 0.0.0.0 -p ${PORT:-3000}"]
