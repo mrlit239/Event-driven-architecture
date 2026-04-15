@@ -94,6 +94,7 @@ const flowStages = [
 ];
 
 type DemoScenario = 'normal' | 'spike' | 'payment-slow' | 'notification-down';
+type ScenarioActionState = DemoScenario | 'prepare' | 'preset' | 'idle';
 
 interface DashboardSummary {
   totalOrders: number;
@@ -388,6 +389,7 @@ export default function Home() {
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
   const [flowPulse, setFlowPulse] = useState<FlowPulse | null>(null);
   const ordersSnapshotRef = useRef<Record<string, SnapshotOrder>>({});
+  const [actionState, setActionState] = useState<ScenarioActionState>('idle');
   const [spikeSettings, setSpikeSettings] = useState({
     ratePerSecond: 500,
     durationSeconds: 6,
@@ -402,6 +404,28 @@ export default function Home() {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   };
+
+  const isActionRunning = actionState !== 'idle';
+
+  async function postJson(url: string, payload: Record<string, unknown>) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || `Request failed with status ${response.status}`);
+    }
+
+    const contentType = response.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) {
+      return response.json();
+    }
+
+    return null;
+  }
 
   const flowStats = useMemo(() => {
     let waitingInventory = 0;
@@ -645,73 +669,88 @@ export default function Home() {
   }
 
   async function setScenario(mode: 'normal' | 'payment-slow' | 'notification-down') {
+    setActionState(mode);
     setStatusMessage(`Đang áp dụng kịch bản: ${formatScenario(mode)}`);
 
-    await fetch(`${PAYMENT_SERVICE_URL}/admin/scenario`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      await postJson(`${PAYMENT_SERVICE_URL}/admin/scenario`, {
         mode: mode === 'payment-slow' ? 'payment-slow' : 'normal',
-      }),
-    });
+      });
 
-    await fetch(`${NOTIFICATION_SERVICE_URL}/admin/scenario`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      await postJson(`${NOTIFICATION_SERVICE_URL}/admin/scenario`, {
         mode: mode === 'notification-down' ? 'notification-down' : 'normal',
-      }),
-    });
+      });
 
-    setActiveScenario(mode);
-    setStatusMessage(`Kịch bản hiện tại: ${formatScenario(mode)}`);
-    startTransition(() => {
-      void loadData();
-    });
+      setActiveScenario(mode);
+      setStatusMessage(`Kịch bản hiện tại: ${formatScenario(mode)}`);
+      startTransition(() => {
+        void loadData();
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : 'Không thể áp kịch bản. Kiểm tra service health rồi thử lại.';
+      setStatusMessage(`Lỗi áp kịch bản ${formatScenario(mode)}: ${message}`);
+    } finally {
+      setActionState('idle');
+    }
   }
 
   async function runSpike() {
+    setActionState('spike');
     setStatusMessage(
       `Đang gửi tải spike ${spikeSettings.ratePerSecond} đơn/giây trong ${spikeSettings.durationSeconds} giây...`,
     );
 
-    const response = await fetch(`${ORDER_SERVICE_URL}/admin/spike`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+    try {
+      const payload = (await postJson(`${ORDER_SERVICE_URL}/admin/spike`, {
         quantity: spikeSettings.quantity,
         ratePerSecond: spikeSettings.ratePerSecond,
         durationSeconds: spikeSettings.durationSeconds,
         batchIntervalMs: spikeSettings.batchIntervalMs,
-      }),
-    });
+      })) as {
+        ratePerSecond: number;
+        durationSeconds: number;
+        requestedOrders: number;
+      };
 
-    if (!response.ok) {
-      setStatusMessage(await response.text());
-      return;
+      setActiveScenario('spike');
+      setStatusMessage(
+        `Spike đã nhận: ${payload.ratePerSecond} đơn/giây x ${payload.durationSeconds} giây (${payload.requestedOrders} đơn). Theo dõi lag ở Kafka UI.`,
+      );
+      startTransition(() => {
+        void loadData();
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : 'Không thể chạy spike. Kiểm tra order-service rồi thử lại.';
+      setStatusMessage(`Lỗi chạy spike: ${message}`);
+    } finally {
+      setActionState('idle');
     }
+  }
 
-    const payload = (await response.json()) as {
-      ratePerSecond: number;
-      durationSeconds: number;
-      requestedOrders: number;
-    };
-
+  function selectSpikeScenario() {
     setActiveScenario('spike');
     setStatusMessage(
-      `Spike đã nhận: ${payload.ratePerSecond} đơn/giây x ${payload.durationSeconds} giây (${payload.requestedOrders} đơn). Theo dõi lag ở Kafka UI.`,
+      'Đã chọn kịch bản Spike. Bước tiếp theo: kiểm tra tham số ở Thiết lập Spike rồi nhấn "Chạy spike ngay".',
     );
-    startTransition(() => {
-      void loadData();
-    });
   }
 
   async function prepareDemoScript() {
+    setActionState('prepare');
     setSpikeSettings({ ...SPIKE_SCRIPT_PRESET });
-    await setScenario('normal');
-    setStatusMessage(
-      `Đã chuẩn bị kịch bản thuyết trình: mode Bình thường + preset spike ${SPIKE_SCRIPT_PRESET.ratePerSecond}/s trong ${SPIKE_SCRIPT_PRESET.durationSeconds}s.`,
-    );
+    try {
+      await setScenario('normal');
+      setStatusMessage(
+        `Đã chuẩn bị kịch bản thuyết trình: mode Bình thường + preset spike ${SPIKE_SCRIPT_PRESET.ratePerSecond}/s trong ${SPIKE_SCRIPT_PRESET.durationSeconds}s.`,
+      );
+    } finally {
+      setActionState('idle');
+    }
   }
 
   function applySpikeScriptPreset() {
@@ -844,12 +883,14 @@ export default function Home() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => void prepareDemoScript()}
               className="rounded-full bg-[color:var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--accent-strong)]"
             >
               Chuẩn bị demo
             </button>
             <button
+              type="button"
               onClick={applySpikeScriptPreset}
               className="rounded-full border border-black/15 bg-white/80 px-4 py-2 text-sm font-semibold"
             >
@@ -1068,20 +1109,26 @@ export default function Home() {
                 title="1) Bình thường"
                 tone="teal"
                 active={activeScenario === 'normal'}
+                disabled={isActionRunning}
+                loading={actionState === 'normal'}
                 description="Reset về mode chuẩn để kể luồng order.created -> inventory -> payment -> order.confirmed."
                 onClick={() => void setScenario('normal')}
               />
               <ScenarioButton
-                title="2) Spike"
+                title="2) Spike (chọn mode)"
                 tone="amber"
                 active={activeScenario === 'spike'}
-                description="Bắn burst traffic để xem backlog và consumer lag tăng/giảm trên Kafka UI + Grafana."
-                onClick={() => void runSpike()}
+                disabled={isActionRunning}
+                loading={false}
+                description="Bật mode spike, rồi xuống khối Thiết lập Spike và nhấn nút Chạy spike ngay."
+                onClick={selectSpikeScenario}
               />
               <ScenarioButton
                 title="3) Payment slow"
                 tone="slate"
                 active={activeScenario === 'payment-slow'}
+                disabled={isActionRunning}
+                loading={actionState === 'payment-slow'}
                 description="Payment-service sleep 3 giây/event. Hệ thống vẫn nhận đơn, lag dồn cục bộ ở payment."
                 onClick={() => void setScenario('payment-slow')}
               />
@@ -1089,17 +1136,32 @@ export default function Home() {
                 title="4) Notification down"
                 tone="orange"
                 active={activeScenario === 'notification-down'}
+                disabled={isActionRunning}
+                loading={actionState === 'notification-down'}
                 description="Notification-service giả lập lỗi, core flow vẫn đi tới CONFIRMED khi inventory + payment thành công."
                 onClick={() => void setScenario('notification-down')}
               />
             </div>
 
+            <div className="mt-4 rounded-[1.2rem] border border-black/10 bg-amber-50/80 px-4 py-4">
+              <p className="text-sm font-semibold text-amber-900">Spike chạy ở đâu và chạy như thế nào?</p>
+              <p className="mt-1 text-sm text-amber-900/85">
+                Spike được gửi từ Admin CMS tới API <code>{ORDER_SERVICE_URL}/admin/spike</code>. Order-service tạo burst order theo tham số bên dưới, sau đó bạn theo dõi kết quả ở Kafka UI và Grafana.
+              </p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-amber-900/85">
+                <li>Chọn mode Spike (nút 2).</li>
+                <li>Kiểm tra hoặc chỉnh tham số trong khối Thiết lập Spike.</li>
+                <li>Nhấn nút Chạy spike ngay ở cuối khối này.</li>
+              </ol>
+            </div>
+
             <div className="mt-4 rounded-[1.2rem] border border-black/10 bg-white/75 px-4 py-4">
               <p className="text-sm font-semibold">Thiết lập Spike (cho nút “Spike”)</p>
-              <div className="mt-3 grid gap-3 md:grid-cols-4">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <Field
                   label="Rate / giây"
                   value={String(spikeSettings.ratePerSecond)}
+                  disabled={isActionRunning}
                   onChange={(value) =>
                     setSpikeSettings((current) => ({
                       ...current,
@@ -1110,6 +1172,7 @@ export default function Home() {
                 <Field
                   label="Thời lượng (giây)"
                   value={String(spikeSettings.durationSeconds)}
+                  disabled={isActionRunning}
                   onChange={(value) =>
                     setSpikeSettings((current) => ({
                       ...current,
@@ -1120,6 +1183,7 @@ export default function Home() {
                 <Field
                   label="Batch interval (ms)"
                   value={String(spikeSettings.batchIntervalMs)}
+                  disabled={isActionRunning}
                   onChange={(value) =>
                     setSpikeSettings((current) => ({
                       ...current,
@@ -1130,6 +1194,7 @@ export default function Home() {
                 <Field
                   label="Quantity / đơn"
                   value={String(spikeSettings.quantity)}
+                  disabled={isActionRunning}
                   onChange={(value) =>
                     setSpikeSettings((current) => ({
                       ...current,
@@ -1137,6 +1202,25 @@ export default function Home() {
                     }))
                   }
                 />
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={applySpikeScriptPreset}
+                  disabled={isActionRunning}
+                  className="rounded-full border border-black/15 bg-white/90 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Dùng preset script 500/s · 6s
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runSpike()}
+                  disabled={isActionRunning}
+                  className="rounded-full bg-[color:var(--accent)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[color:var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {actionState === 'spike' ? 'Đang gửi spike...' : 'Chạy spike ngay'}
+                </button>
               </div>
             </div>
 
@@ -1337,11 +1421,13 @@ function Field({
   value,
   onChange,
   type = 'text',
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: string;
+  disabled?: boolean;
 }) {
   return (
     <label className="grid gap-1.5 text-sm">
@@ -1349,8 +1435,9 @@ function Field({
       <input
         type={type}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="rounded-2xl border border-black/10 bg-white/85 px-4 py-2.5 outline-none transition focus:border-[color:var(--accent)]"
+        className="min-h-11 w-full rounded-2xl border border-black/10 bg-white/85 px-4 py-2.5 text-base outline-none transition focus:border-[color:var(--accent)] disabled:cursor-not-allowed disabled:bg-black/5 disabled:text-[color:var(--muted)]"
       />
     </label>
   );
@@ -1361,12 +1448,16 @@ function ScenarioButton({
   description,
   tone,
   active,
+  disabled,
+  loading,
   onClick,
 }: {
   title: string;
   description: string;
   tone: 'teal' | 'amber' | 'slate' | 'orange';
   active: boolean;
+  disabled: boolean;
+  loading: boolean;
   onClick: () => void;
 }) {
   const toneClass = {
@@ -1378,12 +1469,14 @@ function ScenarioButton({
 
   return (
     <button
+      type="button"
       onClick={onClick}
+      disabled={disabled}
       className={`rounded-[1.2rem] px-4 py-4 text-left transition hover:-translate-y-0.5 ${toneClass} ${
         active ? 'ring-2 ring-offset-2 ring-[color:var(--accent)]' : ''
-      }`}
+      } ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
     >
-      <p className="font-semibold">{title}</p>
+      <p className="font-semibold">{loading ? `${title} · đang áp dụng...` : title}</p>
       <p className="mt-2 text-sm opacity-85">{description}</p>
     </button>
   );
