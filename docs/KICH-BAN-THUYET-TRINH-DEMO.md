@@ -112,6 +112,60 @@ Dùng cho phần demo 5-10 phút trong bài tập lớn thạc sĩ.
 - Chọn sản phẩm còn hàng khi demo normal flow.
 - Trong phần spike, ưu tiên mức tải phù hợp với máy hiện tại để dashboard và lag hiển thị đẹp.
 
-## 10. Câu chốt một dòng
+## 11. Bản đồ màn hình Admin CMS mới (để nói đúng trọng tâm)
+
+Khi demo với giao diện Admin CMS mới, nên bám đúng thứ tự quan sát này:
+
+1. **Khối “Bảng theo dõi luồng event”**
+
+   - Hiển thị 5 stage cốt lõi của core flow:
+     - `order.created`
+     - `inventory.reserved`
+     - `payment.succeeded`
+     - `order.confirmed`
+     - `notification.sent`
+   - Mỗi stage có bộ đếm event đã đi qua, giúp giải thích trực quan “đơn đang ở bước nào”.
+   - Nếu có event mới, giao diện highlight stage vừa xảy ra để người nghe theo kịp mạch.
+
+2. **Khối “Kịch bản demo”**
+
+   - Nút được đánh số đúng thứ tự thuyết trình:
+     - `1) Bình thường`
+     - `2) Spike`
+     - `3) Payment slow`
+     - `4) Notification down`
+   - Có trạng thái active để tránh nhầm mode khi đang nói.
+
+3. **Khối “Thiết lập Spike” + “Trạng thái Spike Job”**
+
+   - Cho phép chỉnh `ratePerSecond`, `durationSeconds`, `batchIntervalMs`, `quantity` ngay trên UI.
+   - Khi chạy spike, theo dõi:
+     - job đang `RUNNING` hay đã `COMPLETED`
+     - số đơn accepted/failed
+     - thời điểm bắt đầu/kết thúc
+
+4. **Khối “Đơn hàng realtime” + “Timeline đơn đang chọn”**
+
+   - Danh sách đơn có mô tả trạng thái chờ theo ngữ nghĩa nghiệp vụ:
+     - chờ inventory
+     - đã giữ hàng, chờ payment
+     - đã có inventory + payment, chờ chốt đơn
+   - Timeline hiển thị đúng câu chuyện event cho từng đơn để nối với phần lý thuyết.
+
+5. **Khối “Dịch vụ”**
+
+   - Dùng để xác nhận service nào đang healthy và đang ở mode nào (`normal`, `payment-slow`, `notification-down`).
+   - Rất hữu ích khi chuyển giữa các kịch bản để tránh bị hỏi “đã bật mode chưa?”.
+
+## 12. Script nói ngắn theo từng khối UI
+
+Có thể dùng nhanh 4 câu sau khi mở Admin CMS:
+
+1. "Bên trái là flow event 5 bước từ `order.created` tới `notification.sent`, mỗi bước có counter realtime."
+2. "Ở giữa là nút bật kịch bản theo đúng thứ tự demo: bình thường, spike, payment chậm, notification lỗi."
+3. "Bên dưới là bảng đơn realtime và timeline từng đơn để thấy đơn đang kẹt ở đâu trong luồng."
+4. "Khối service health bên phải giúp kiểm tra mode của từng service để chắc chắn demo đúng trạng thái."
+
+## 13. Câu chốt một dòng
 
 > Trong flash sale, event-driven giúp hệ thống nhận đơn ổn định hơn dưới tải cao, cô lập lỗi tốt hơn khi service phụ gặp vấn đề, và quan sát được toàn bộ luồng xử lý rõ hơn so với kiến trúc gọi đồng bộ.

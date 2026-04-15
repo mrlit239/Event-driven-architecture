@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, Space_Grotesk } from 'next/font/google';
+import { Be_Vietnam_Pro, Noto_Sans } from 'next/font/google';
 import './globals.css';
 
-const headingFont = Space_Grotesk({
+const headingFont = Be_Vietnam_Pro({
   variable: '--font-heading',
-  subsets: ['latin'],
+  subsets: ['latin', 'vietnamese'],
+  weight: ['600', '700', '800'],
 });
 
-const monoFont = IBM_Plex_Mono({
-  variable: '--font-mono',
-  subsets: ['latin'],
-  weight: ['400', '500'],
+const bodyFont = Noto_Sans({
+  variable: '--font-body',
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '600', '700'],
 });
 
 export const metadata: Metadata = {
@@ -24,7 +25,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={`${headingFont.variable} ${monoFont.variable} h-full antialiased`}>
+    <html
+      lang="vi"
+      className={`${headingFont.variable} ${bodyFont.variable} h-full antialiased`}
+    >
       <body className="min-h-full">{children}</body>
     </html>
   );

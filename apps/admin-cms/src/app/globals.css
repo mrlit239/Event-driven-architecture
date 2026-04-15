@@ -14,14 +14,14 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-heading);
+  --font-sans: var(--font-body);
   --font-mono: var(--font-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-body), sans-serif;
   background-image:
     linear-gradient(135deg, rgba(15, 118, 110, 0.08), transparent 40%),
     radial-gradient(circle at top right, rgba(253, 186, 116, 0.18), transparent 26%);
@@ -45,4 +45,20 @@ a {
   background: color-mix(in srgb, var(--surface) 88%, white 12%);
   box-shadow: 0 22px 60px rgba(16, 23, 38, 0.08);
   backdrop-filter: blur(12px);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading), sans-serif;
+  letter-spacing: -0.01em;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }

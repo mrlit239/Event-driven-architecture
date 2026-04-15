@@ -1,39 +1,58 @@
-# Demo Script
+# Demo Script (Admin CMS mới)
 
-## 1. Warm-up
+## 1) Warm-up (30-45 giây)
 
-- Open `Storefront`, `Admin CMS`, `Grafana`, `Kafka UI`, and `Portainer`.
-- In Admin CMS, show live health cards so the audience sees all services are online.
+- Mở sẵn: `Storefront`, `Admin CMS`, `Grafana`, `Kafka UI`, `Jaeger`.
+- Trong Admin CMS, bấm `1) Bình thường` để reset mode.
+- Chỉ vào 3 khối chính để khán giả hiểu ngay màn hình:
+  - `Bảng theo dõi luồng event`
+  - `Kịch bản demo`
+  - `Đơn hàng realtime` + `Timeline đơn đang chọn`
 
-## 2. Normal flow
+## 2) Kịch bản bình thường (1-2 phút)
 
-- From Storefront, buy one product.
-- In Admin CMS, open the order timeline.
-- In Kafka UI, show `order.created`, then `inventory.reserved`, then `payment.succeeded`, and finally `order.confirmed`.
-- In Grafana, show business counters increase.
+- Từ Storefront, bấm mua 1 sản phẩm còn hàng.
+- Quay về Admin CMS, chọn đúng đơn ở `Đơn hàng realtime`.
+- Mở `Timeline đơn đang chọn` và nói theo thứ tự:
+  - `order.created`
+  - `inventory.reserved`
+  - `payment.succeeded`
+  - `order.confirmed`
+  - `notification.sent`
+- Trong `Bảng theo dõi luồng event`, chỉ số từng stage tăng tương ứng để chứng minh luồng thật.
 
-## 3. Spike
+## 3) Kịch bản Spike (1.5-2 phút)
 
-- On this demo machine, click `Run Spike` to launch a synthetic burst at `500 orders/s` for `6s`.
-- For the most realistic ingress test, run `powershell -ExecutionPolicy Bypass -File scripts/load-test/run-spike.ps1`.
-- Switch to Kafka UI and Grafana.
-- Explain the comparison clearly:
-- With a synchronous chain, each checkout request would wait for inventory, payment, notification, and analytics before returning, so a slow dependency would push latency and timeout directly onto the user.
-- With the current event-driven design, `order-service` persists the order and emits `order.created`, inventory claims the stock first, and payment only runs after `inventory.reserved`. Kafka absorbs the burst while downstream consumers drain the backlog independently.
-- Show that lag becomes a visible buffer, not an immediate system-wide failure.
+- Ở khối `Thiết lập Spike`, giữ mặc định `500 req/s`, `6s`, `100ms`, `quantity=1`.
+- Bấm `2) Spike`.
+- Theo dõi ngay trên Admin CMS:
+  - `Trạng thái Spike Job` chuyển `Đang chạy`
+  - `Đơn đã nhận` tăng liên tục
+  - các ô `PENDING chờ inventory/payment` tăng rồi giảm
+- Chuyển sang Kafka UI/Grafana để chỉ consumer lag tăng rồi hạ.
+- Câu chốt: sync chain dễ timeout ở HTTP; event-driven chuyển áp lực thành backlog nội bộ có thể quan sát.
 
-## 4. Payment slow
+## 4) Kịch bản Payment slow (1-2 phút)
 
-- In Admin CMS, click `Payment slow`.
-- Create new orders from Storefront.
-- Show that orders continue entering the system while payment processing slows down after stock has already been reserved.
+- Bấm `3) Payment slow`.
+- Tạo thêm vài đơn từ Storefront.
+- Quay lại Admin CMS, nhấn mạnh:
+  - nhiều đơn có trạng thái `PENDING`
+  - mô tả đơn hiển thị "Tồn kho đã giữ xong, đang chờ payment-service xử lý"
+  - `payment-service` đang ở mode `Thanh toán chậm`
+- Ý chính: service chậm bị cô lập theo điểm nghẽn, hệ thống vẫn nhận đơn.
 
-## 5. Notification down
+## 5) Kịch bản Notification down (1 phút)
 
-- In Admin CMS, click `Notification down`.
-- Submit another order.
-- Show that the order still reaches `CONFIRMED` even though notifications stop.
+- Bấm `4) Notification down`.
+- Tạo thêm 1 đơn mới.
+- Trong timeline, nhấn rằng core flow vẫn đi đến `order.confirmed`.
+- Nếu `notification.sent` thiếu hoặc chậm, đó là lỗi service phụ, không phá nghiệp vụ lõi.
 
-## 6. Close
+## 6) Kết và reset (20-30 giây)
 
-- Use the thesis line: event-driven design decouples bursty order intake from slower downstream work, isolates failures, and improves observability during flash-sale traffic.
+- Bấm lại `1) Bình thường` để trả môi trường về trạng thái ổn định.
+- Câu kết đề xuất:
+  - Event-driven không làm công việc biến mất.
+  - Nó đổi chỗ phải chờ: từ user HTTP sang backlog nội bộ.
+  - Nhờ vậy flash sale chịu tải tốt hơn, cô lập lỗi tốt hơn, và demo quan sát rõ hơn.
