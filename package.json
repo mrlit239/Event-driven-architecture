@@ -8,7 +8,9 @@
     "build": "corepack pnpm -r build",
     "lint": "corepack pnpm -r lint",
     "test": "corepack pnpm -r test",
-    "format": "corepack pnpm -r format"
+    "format": "corepack pnpm -r format",
+    "demo:reset:quick": "powershell -ExecutionPolicy Bypass -File scripts/reset-demo/reset-demo.ps1",
+    "demo:reset:hard": "powershell -ExecutionPolicy Bypass -File scripts/reset-demo/hard-reset-demo.ps1"
   },
   "devDependencies": {
     "@types/node": "24.0.0",

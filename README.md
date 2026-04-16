@@ -197,6 +197,18 @@ Nếu muốn reset sạch cả dữ liệu Postgres, trace Jaeger và volume:
 docker compose -f docker/compose.yml down -v
 ```
 
+Hoặc chạy hard reset một phát để xóa toàn bộ stack, volume và dựng lại môi trường demo sạch từ đầu:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/reset-demo/hard-reset-demo.ps1
+```
+
+Lệnh ngắn hơn qua `pnpm`:
+
+```powershell
+pnpm demo:reset:hard
+```
+
 ## Tình trạng hiện tại
 
 - Luồng order chạy end-to-end qua Kafka.
